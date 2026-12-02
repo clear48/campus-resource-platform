@@ -88,6 +88,16 @@ public class SearchServiceImpl implements SearchService {
      */
     @Override
     public PageResult<SearchResourceVO> searchResources(SearchResourceQueryDTO query) {
+        return executeSearch(query, true);
+    }
+
+    /** 课程助手和普通搜索共用审核状态过滤，助手检索词仅用于本次查询。 */
+    @Override
+    public PageResult<SearchResourceVO> searchResourcesWithoutKeywordTracking(SearchResourceQueryDTO query) {
+        return executeSearch(query, false);
+    }
+
+    private PageResult<SearchResourceVO> executeSearch(SearchResourceQueryDTO query, boolean trackKeyword) {
         ResolvedSearchQuery resolvedQuery = resolveSearchQuery(query);
         long total = resourceMapper.countApprovedResources(
                 resolvedQuery.keyword(),
@@ -95,8 +105,10 @@ public class SearchServiceImpl implements SearchService {
                 resolvedQuery.courseName(),
                 resolvedQuery.resourceType(),
                 resolvedQuery.tag());
-        // 计数查询成功即代表本次搜索已正常执行，此时记录热门搜索词；空结果同样计入统计。
-        recordSearchKeyword(resolvedQuery.keyword());
+        // 普通搜索计数成功后记录热词，包括空结果；助手查询跳过公开统计。
+        if (trackKeyword) {
+            recordSearchKeyword(resolvedQuery.keyword());
+        }
         if (total == 0) {
             return PageResult.of(List.of(), resolvedQuery.pageNo(), resolvedQuery.pageSize(), total);
         }

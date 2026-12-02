@@ -1729,3 +1729,42 @@ Redis 未装配或读取异常时，日/周/月返回空列表，不用历史总
 ## 认证刷新协议说明入口
 
 正式契约已同步到 [3.2 登录](#32-用户登录)、[3.3 退出](#33-用户退出登录) 和 [3.5 刷新](#35-刷新登录凭据)。端到端流程、错误优先顺序、旧客户端与存储边界见 [生命周期指南](../modules/01-auth-token-lifecycle.md)。本轮仅文档同步，不代表代码已合入main或部署。
+
+## 课程资料助手
+
+### POST `/api/v1/assistant/recommendations`
+
+使用现有 `Authorization: Bearer <accessToken>` 鉴权。请求体为 JSON，`question` 必填，长度最多 240 字符。
+
+```json
+{
+  "question": "想复习数据库索引，有相关笔记吗？"
+}
+```
+
+返回统一响应，`data` 示例中的资料标题及 ID 仅用于说明格式：
+
+```json
+{
+  "status": "MATCHED",
+  "recommendations": [
+    {
+      "resourceId": 42,
+      "title": "数据库索引复习笔记",
+      "courseName": "数据库",
+      "reason": "匹配关键词「索引」"
+    }
+  ]
+}
+```
+
+| 状态 | 含义 |
+| --- | --- |
+| `MATCHED` | 查到匹配的已审核资料，最多 3 条，`resourceId` 可用于打开原资料详情 |
+| `NO_MATCH` | 已执行公开检索，匹配结果为空 |
+| `NEEDS_CLARIFICATION` | 问句中缺少可用的课程或主题，请补充后重试 |
+| `UNAVAILABLE` | 模型配置缺失、调用失败或输出无法解析，可转到普通搜索 |
+
+后三种状态的 `recommendations` 为空数组。空白或超长问题返回 HTTP 400 / `40001`，缺少或无效登录凭据时返回现有 HTTP 401 业务码。结果依赖审核通过资料的元数据，助手检索跳过公开热词统计。模型服务接收问题和固定指令，应用侧不会附加文件、资料详情或平台身份凭证。
+
+[课程资料助手开发文档](../modules/11-course-resource-assistant-development-process.md)

@@ -50,6 +50,11 @@ mybatis:
     map-underscore-to-camel-case: true
 
 app:
+  assistant:
+    # 三项缺失任意一项时，资料助手会提示使用普通搜索。
+    endpoint: ${ASSISTANT_ENDPOINT:}
+    api-key: ${ASSISTANT_API_KEY:}
+    model: ${ASSISTANT_MODEL:}
   jwt:
     # JWT 密钥属于必填安全配置；缺失、过短或仍使用历史公开默认值时，应用会在启动阶段拒绝运行。
     secret: ${JWT_SECRET:}

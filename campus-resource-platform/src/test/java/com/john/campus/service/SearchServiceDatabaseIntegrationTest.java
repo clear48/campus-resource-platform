@@ -2,6 +2,9 @@ package com.john.campus.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.john.campus.common.ErrorCode;
 import com.john.campus.common.PageResult;
@@ -10,15 +13,22 @@ import com.john.campus.dto.SearchResourceQueryDTO;
 import com.john.campus.entity.Resource;
 import com.john.campus.exception.BusinessException;
 import com.john.campus.service.impl.SearchServiceImpl;
+import com.john.campus.service.impl.AssistantModelClient;
+import com.john.campus.service.impl.CourseResourceAssistantService;
+import com.john.campus.vo.AssistantRecommendationsVO;
 import com.john.campus.vo.SearchResourceVO;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
 import org.mybatis.spring.boot.test.autoconfigure.MybatisTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.jdbc.Sql;
 
@@ -49,6 +59,55 @@ class SearchServiceDatabaseIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @MockitoBean(answers = Answers.RETURNS_DEEP_STUBS)
+    private StringRedisTemplate redisTemplate;
+
+    @Test
+    void assistantShouldRecommendOnlyThreeApprovedRecordsWithoutTrackingPersonalKeywords() {
+        // 未公开的匹配项更新，若状态过滤失守，它们会挤掉预期的推荐结果。
+        insertAssistantCandidate(200L, Resource.STATUS_APPROVED);
+        insertAssistantCandidate(201L, Resource.STATUS_APPROVED);
+        insertAssistantCandidate(202L, Resource.STATUS_APPROVED);
+        insertAssistantCandidate(203L, Resource.STATUS_APPROVED);
+        insertAssistantCandidate(204L, Resource.STATUS_PENDING_REVIEW);
+        insertAssistantCandidate(205L, Resource.STATUS_OFFLINE);
+        AssistantModelClient model = mock(AssistantModelClient.class);
+        when(model.parseIntent("想找数据库索引的笔记"))
+                .thenReturn(Optional.of(new AssistantModelClient.Intent("索引", "数据库", Resource.TYPE_NOTE)));
+        CourseResourceAssistantService assistant = new CourseResourceAssistantService(model, searchService);
+
+        AssistantRecommendationsVO result = assistant.recommend("想找数据库索引的笔记");
+
+        assertThat(result.status()).isEqualTo(AssistantRecommendationsVO.Status.MATCHED);
+        assertThat(result.recommendations()).extracting(AssistantRecommendationsVO.Recommendation::resourceId)
+                .containsExactly(203L, 202L, 201L);
+        assertThat(result.recommendations()).allSatisfy(item -> {
+            assertThat(item.title()).contains("索引");
+            assertThat(item.reason()).isNotBlank();
+        });
+        verifyNoInteractions(redisTemplate);
+    }
+
+    @Test
+    void assistantShouldReportNoMatchWhenOnlyNonPublicCandidatesExist() {
+        insertAssistantCandidate(200L, Resource.STATUS_PENDING_REVIEW);
+        AssistantModelClient model = mock(AssistantModelClient.class);
+        when(model.parseIntent("有复习索引的资料吗"))
+                .thenReturn(Optional.of(new AssistantModelClient.Intent("索引", null, null)));
+        CourseResourceAssistantService assistant = new CourseResourceAssistantService(model, searchService);
+
+        AssistantRecommendationsVO result = assistant.recommend("有复习索引的资料吗");
+
+        assertThat(result.status()).isEqualTo(AssistantRecommendationsVO.Status.NO_MATCH);
+        assertThat(result.recommendations()).isEmpty();
+        verifyNoInteractions(redisTemplate);
+    }
+
+    private void insertAssistantCandidate(long id, int status) {
+        insertSearchResource(id, CATEGORY_ID, status, "索引笔记 " + id, "数据库课堂笔记", "数据库原理",
+                Resource.TYPE_NOTE, "索引,笔记", 0, 0, "0", LocalDateTime.of(2026, 2, 1, 10, 0).plusMinutes(id));
+    }
 
     @Test
     void searchResourcesShouldTrimFiltersAndReturnApprovedPage() {

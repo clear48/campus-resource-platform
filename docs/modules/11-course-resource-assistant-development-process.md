@@ -1,0 +1,61 @@
+# 课程资料查找助手开发文档
+
+## 模块目标与范围
+
+课程版基于已具备上传、审核、搜索和下载能力的校园资料平台。课程新增交付是**自然语言找资料**：学生描述要找的课程或知识点，助手返回最多 3 条已审核资料，展示匹配依据并链接原资料详情。
+
+首版按标题、简介、课程、类型和标签检索，包含问句解析、推荐、空结果处理及故障降级。全文问答、多轮对话、向量库、缓存及专项并发优化留作后续评估。
+
+## 开发任务和验收
+
+| 任务 | 验收条件 |
+| --- | --- |
+| A 后端推荐接口 | 登录学生可查到已审核匹配资料，每次最多 3 条；无匹配、线索不足、模型不可用均有独立状态 |
+| B 前端助手页面 | 首页可进入，访客登录后回到助手；提交后可打开推荐详情，无结果和失败时仍可用普通搜索 |
+| C 课堂演示准备 | 使用获准共享的资料，准备可复现问句，记录课堂演示和真实试用结果 |
+
+## 接口、调用链与数据边界
+
+- **接口**：`POST /api/v1/assistant/recommendations`，JSON 请求体 `{"question":"想复习数据库索引，有相关笔记吗？"}`。详见 [API 契约](../api/api-reference.md#课程资料助手)。
+- **权限与参数**：沿用现有 JWT 拦截。问题不能为空，长度最多 240 字符。关键词和课程名长度各最多 100 字符，拒绝 SQL LIKE 通配符及转义符。资料类型沿用公开搜索的枚举校验。
+- **调用链**：`CourseResourceAssistantController → CourseResourceAssistantService → AssistantModelClient` 解析条件，`SearchServiceImpl → ResourceMapper` 查询资料。
+- **数据流**：后端发给模型固定指令和学生问句。模型返回一个主题词、可选课程及资料类型，不负责筛选资料 ID。推荐标题、ID 和课程来自数据库，推荐理由根据实际筛选条件生成。该理由只反映匹配到的元数据。
+- **数据库与事务**：读取现有 `resource` 表，查询固定限制 `status = 1`，详情与下载沿用现有状态检查。没有新增表、迁移或写事务。
+- **Redis**：现有 JWT 会话读取按原逻辑执行，助手查询跳过公开热词统计，无新增 Redis Key。
+- **失败处理**：`NO_MATCH` 表示检索无结果，`NEEDS_CLARIFICATION` 表示缺少课程或主题线索，`UNAVAILABLE` 表示配置缺失、模型请求失败或模型输出不合约。三种情况均可转到普通搜索。原始问句不进入回退链接，也不进入公开热词。
+
+## 本地启用
+
+按 [项目启动说明](../../README.md#快速启动) 准备 MySQL、Redis、JWT 配置和前端。在用于启动后端的 PowerShell 中设置以下变量，再从后端子工程启动：
+
+```powershell
+# 配置供应商的完整 Chat Completions 路径及支持的模型名。
+$env:ASSISTANT_ENDPOINT = 'https://your-model-provider.example/v1/chat/completions'
+$env:ASSISTANT_MODEL = 'your-model-name'
+$env:ASSISTANT_API_KEY = Read-Host -MaskInput '模型 API Key'
+Set-Location campus-resource-platform
+.\mvnw.cmd spring-boot:run
+```
+
+使用支持 `messages`、`max_completion_tokens` 和 `choices[0].message.content` 的 Chat Completions 模型。每次提交请求一次模型，输出预算为 192 token，模型配置缺失时助手返回 `UNAVAILABLE`。使用 HTTPS 配置外部供应商端点。凭据仅保留在服务端，问句会发送到所配置的模型服务，演示时请使用课程查找需求并避免输入个人信息。
+
+## 演示和课程验收
+
+1. 使用管理员审核一份已获准使用的资料，例如标题为“数据库索引复习笔记”，课程名为“数据库”，类型为“笔记”。准备一份只有待审版本的不同主题资料作可见性检查。
+2. 普通账号从首页进入资料助手，提交“想复习数据库的索引，有笔记吗？”，核对推荐依据和详情入口。若是新库，可按 [README 的业务验收](../../README.md#5-准备演示数据并走通业务) 先建好演示数据。
+3. 查询一个库里没有的课程主题，确认无结果提示可引导进入普通搜索。取消一项模型配置并重启后端，确认助手提示暂时不可用，普通搜索仍可操作。
+4. 课程小组可按“体验交付”和“检索质量”分两个 Pod。飞书记录负责人、计划和实际完成时间、验收证据、问题及变更决策。邀请同学用可比任务试用普通搜索及助手，记录完成率、找到第一份可用资料的耗时和真实反馈。按实际可取得的项目人时、模型调用用量与费用保留成本证据。
+
+练习答辩时，重点讲清一次需求变更、一次试用结果，以及如何确认推荐对应真实资料。若试用发现常见简称查不到，再按数据决定是否增加课程别名或澄清交互。
+
+## 开发状态与验证
+
+- 已从 `main@3b6b699f` 建立 `codex/course-resource-assistant`，并起草开发文档。
+- 任务 A 已实现。后端专项运行 `mvnw.cmd "-Dtest=CourseResourceAssistantControllerTest,AssistantModelClientTest,SearchServiceDatabaseIntegrationTest,SearchServiceImplTest" test`，19 项通过，覆盖登录和输入校验、模型调用及降级、公开资料数量和状态过滤、既有搜索回归。
+- 任务 B 在课程版分支接入。课程小组试用、真实模型试跑及现场彩排按实际情况补充。
+
+## 分步骤开发提示词
+
+1. 实现单轮助手 API，接入兼容模型接口，复用已审核资料检索，限制结果数量并补成功、空结果及降级测试。提交建议 `feat(assistant): add course resource recommendation API`。
+2. 实现首页入口与找资料页面，接入登录、推荐详情和普通搜索回退，并验证现有首页与搜索行为。提交建议 `feat(frontend): add course resource assistant page`。
+3. 更新本模块开发流程文档，同步已完成事项、修改文件、运行步骤、测试结论和试用计划。
