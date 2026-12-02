@@ -1,5 +1,12 @@
 # 当前项目状态
 
+## 课程资料助手基础版（2026-12-02）
+
+- 从 `main@3b6b699f` 创建 `codex/course-resource-assistant`。首页新增课程资料助手，登录后可通过自然语言查找最多 3 条已审核资料，使用推荐链接打开既有详情。
+- `POST /api/v1/assistant/recommendations` 复用现有 JWT 和公开搜索。助手查找跳过热词统计。模型配置缺失、超时或无结果时，页面提供普通搜索入口。
+- 后端 `mvnw.cmd clean package -B` 在隔离 MySQL 下 277 项全部通过并完成打包。前端 `npm.cmd run test:unit -- --maxWorkers=8` 109 项通过，`npm.cmd run build` 通过。
+- 交付分支保留用于课程演示。模型联调使用本机 HTTP 替身，外部模型试跑和学生试用记录由课程小组在演示前补充。见 [开发文档](modules/11-course-resource-assistant-development-process.md)。
+
 ## dev / main 完整同步（2026-11-07）
 
 - 集成来源为 `dev@f4f7fa0b`（在线文件保护）和 `codex/natural-period-ranking@afcac95e`（自然周期排行榜），包含原 `main@db6601e9`。生产代码自动合并；状态、交接两文档的新增章节冲突保留双方历史记录，以下旧章节中的“尚未合入 main”为当时状态。

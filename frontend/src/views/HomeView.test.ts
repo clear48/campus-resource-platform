@@ -106,6 +106,14 @@ describe('HomeView', () => {
     expect(pushSpy).toHaveBeenLastCalledWith({ path: '/search', query: {} })
   })
 
+  it('首页应同时提供课程资料助手入口和原搜索表单', async () => {
+    const { wrapper } = await mountHome()
+    await flushPromises()
+
+    expect(findRouterLink(wrapper, '课程资料助手')?.props('to')).toBe('/assistant')
+    expect(wrapper.find('form[role="search"]').exists()).toBe(true)
+  })
+
   it('热门关键词应链接到对应搜索结果', async () => {
     const { wrapper } = await mountHome()
     await flushPromises()

@@ -1,5 +1,11 @@
 # 分支交接记录
 
+## 2026-12-02 课程资料助手基础版交接
+
+- 交付分支 `codex/course-resource-assistant` 基于 `main@3b6b699f`。后端 API 提交 `6e0cdbe`，前端入口、降级交互及交付文档随后提交。
+- 本地准备有权共享的课程资料并完成审核，再为后端设置 `ASSISTANT_ENDPOINT`、`ASSISTANT_API_KEY` 和 `ASSISTANT_MODEL`。普通账号从首页进入助手，直接打开推荐详情。具体步骤及试用记录要求见 [课程资料助手开发文档](modules/11-course-resource-assistant-development-process.md)。
+- 交接验收包括隔离 MySQL 后端 277 项测试和打包、前端 109 项测试和生产构建。模型依赖通过本地替身验证。现场前用拟选模型和课程资料各跑一次成功、无匹配和不可用场景。
+
 ## 2026-11-07 同步 dev、排行榜修复与 main
 
 - 来源：`dev@f4f7fa0b`、排行榜 `afcac95e` 和原 main `db6601e9`；在临时集成分支合并验证，Redis 常量中的文件保护锁和自然周期 Key helper 均保留。仅本文件与状态文档有内容冲突，已保留两侧历史章节。

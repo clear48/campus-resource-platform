@@ -56,6 +56,12 @@ export const routes: RouteRecordRaw[] = [
         component: SearchView,
       },
       {
+        path: 'assistant',
+        name: 'assistant',
+        component: () => import('../views/CourseResourceAssistantView.vue'),
+        meta: { requiresAuth: true },
+      },
+      {
         path: 'resources/:resourceId',
         name: 'resource-detail',
         component: ResourceDetailView,

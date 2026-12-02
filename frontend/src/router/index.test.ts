@@ -15,6 +15,18 @@ describe('route guards', () => {
     expect(router.currentRoute.value.query.redirect).toBe('/me/uploads')
   })
 
+  it('课程资料助手应保留游客的登录回跳并允许学生访问', async () => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/assistant')
+    await router.isReady()
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/assistant')
+
+    session.setSession('student-token', { userId: 10001, username: 'student', nickname: '学生', email: null, role: 1, status: 1 })
+    await router.push('/assistant')
+    expect(router.currentRoute.value.name).toBe('assistant')
+  })
+
   it('普通用户访问管理员页面应返回首页', async () => {
     session.setSession('student-token', { userId: 10001, username: 'student', nickname: '学生', email: null, role: 1, status: 1 })
     const router = createAppRouter(createMemoryHistory())

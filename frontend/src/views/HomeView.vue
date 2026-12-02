@@ -99,7 +99,8 @@ onMounted(() => {
         </form>
 
         <div class="home-hero__actions">
-          <RouterLink class="portal-button portal-button--primary" to="/upload">上传资料</RouterLink>
+          <RouterLink class="portal-button portal-button--primary home-hero__assistant" to="/assistant">课程资料助手</RouterLink>
+          <RouterLink class="portal-button portal-button--secondary" to="/upload">上传资料</RouterLink>
           <RouterLink class="portal-button portal-button--secondary" to="/search">浏览资料库</RouterLink>
         </div>
 
