@@ -26,18 +26,15 @@
 
 ## 本地启用
 
-按 [项目启动说明](../../README.md#快速启动) 准备 MySQL、Redis、JWT 配置和前端。在用于启动后端的 PowerShell 中设置以下变量，再从后端子工程启动。
+按 [项目启动说明](../../README.md#快速启动) 准备 MySQL、Redis、JWT 配置和前端。Windows 演示环境可在仓库根目录启动 DeepSeek Flash 后端。
 
 ```powershell
-# 配置供应商的完整 Chat Completions 路径及支持的模型名。
-$env:ASSISTANT_ENDPOINT = 'https://your-model-provider.example/v1/chat/completions'
-$env:ASSISTANT_MODEL = 'your-model-name'
-$env:ASSISTANT_API_KEY = Read-Host -MaskInput '模型 API Key'
-Set-Location campus-resource-platform
-.\mvnw.cmd spring-boot:run
+pwsh -NoProfile -File scripts/Start-CourseAssistantLocal.ps1
 ```
 
-使用支持 `messages`、`max_completion_tokens` 和 `choices[0].message.content` 的 Chat Completions 模型。每次提交请求一次模型，输出预算为 192 token，模型配置缺失时助手返回 `UNAVAILABLE`。使用 HTTPS 配置外部供应商端点。凭据仅保留在服务端，问句会发送到所配置的模型服务，演示时请使用课程查找需求并避免输入个人信息。
+启动脚本使用 DeepSeek 官方端点 `https://api.deepseek.com/chat/completions` 和模型 `deepseek-flash`。已有本机加密凭据时，脚本读取 `%LOCALAPPDATA%/CampusResourcePlatform/deepseek-key.clixml`。其他本地环境启动时会提示隐藏输入。此文件由 Windows DPAPI 加密，仅当前 Windows 用户可在原机器解读。密钥只注入启动后端的进程环境。
+
+访问 DeepSeek 官方端点时，客户端关闭思考模式，请求 JSON 对象，并将 `max_tokens` 设为 192。其他兼容服务可通过 `ASSISTANT_ENDPOINT`、`ASSISTANT_MODEL` 和 `ASSISTANT_API_KEY` 显式配置，使用通用的 `max_completion_tokens` 参数。任一配置缺失时返回 `UNAVAILABLE`。模型服务接收学生问句和固定提示词。[DeepSeek Chat Completions 文档](https://api-docs.deepseek.com/api/create-chat-completion/)
 
 ## 演示和课程验收
 
@@ -56,7 +53,7 @@ Set-Location campus-resource-platform
 - 后端在一次性隔离 MySQL 上运行 `mvnw.cmd clean package -B`，277 项全量测试通过，构建可执行 JAR 成功。模型连接使用本机 HTTP 替身验证，覆盖成功响应、提供方拒绝、正文超时和拒绝重定向。
 - 前端运行 `npm.cmd run test:unit -- --maxWorkers=8`，34 个测试文件的 109 个用例通过，覆盖推荐详情、降级状态、登录回跳和原搜索。`npm.cmd run build` 通过。
 - 复跑后端全量时，使用隔离测试库，并设置 `MYSQL_TEST_URL`、`MYSQL_TEST_USERNAME` 和 `MYSQL_TEST_PASSWORD`。后端专项使用 H2、MockMvc 和本机模型替身。
-- 课程小组试用、真实模型试跑及现场彩排按实际情况补充。
+- DeepSeek 接入后，后端助手专项 20 项通过。使用本机加密凭据启动真实 DeepSeek 联调，模型将“想复习数据库索引，有相关笔记吗？”解析为“索引／数据库／笔记”，示例检索数据返回 `MATCHED`。这是模型到助手服务的验证，真实课程资料试用及现场彩排按实际情况补充。
 
 ## 修改文件记录
 

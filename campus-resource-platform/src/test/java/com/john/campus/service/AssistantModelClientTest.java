@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * 用本机 HTTP 替身覆盖模型协议和降级，无需配置外部密钥。
@@ -53,11 +54,28 @@ class AssistantModelClientTest {
         assertThat(request.authorization()).isEqualTo("Bearer test-key");
         JsonNode body = mapper.readTree(request.body());
         assertThat(body.path("model").asText()).isEqualTo("test-model");
+        assertThat(body.path("max_completion_tokens").asInt()).isEqualTo(192);
+        assertThat(body.has("thinking")).isFalse();
         JsonNode messages = body.path("messages");
         assertThat(messages).hasSize(2);
         assertThat(messages.get(0).path("role").asText()).isEqualTo("system");
         assertThat(messages.get(1).path("role").asText()).isEqualTo("user");
         assertThat(messages.get(1).path("content").asText()).isEqualTo("想找数据库索引笔记");
+    }
+
+    @Test
+    void shouldBuildDeepSeekJsonRequestForOfficialEndpoint() {
+        var client = new AssistantModelClient(mapper, "https://api.deepseek.com/chat/completions",
+                "test-key", "deepseek-flash");
+
+        // 用官方端点选择请求格式，验证序列化时无需连接远程服务。
+        Object request = ReflectionTestUtils.invokeMethod(client, "buildRequestBody", "想找数据库索引笔记");
+        JsonNode body = mapper.valueToTree(request);
+        assertThat(body.path("model").asText()).isEqualTo("deepseek-flash");
+        assertThat(body.path("max_tokens").asInt()).isEqualTo(192);
+        assertThat(body.path("thinking").path("type").asText()).isEqualTo("disabled");
+        assertThat(body.path("response_format").path("type").asText()).isEqualTo("json_object");
+        assertThat(body.has("max_completion_tokens")).isFalse();
     }
 
     @Test

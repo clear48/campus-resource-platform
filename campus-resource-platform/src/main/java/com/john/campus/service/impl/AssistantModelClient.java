@@ -33,6 +33,7 @@ public class AssistantModelClient {
             courseName 是用户明确提到的课程名。资源类型仅取 1（课件）、2（笔记）、3（真题）、
             4（实验报告）、5（课程设计）、99（其他）。不明确的字段填 null。
             没有主题或课程线索时，keyword 和 courseName 填 null。不得输出资料标题、ID 或文件内容。
+            JSON 示例：{"keyword":"索引","courseName":"数据库","resourceType":2}
             """;
 
     private final ObjectReader intentReader;
@@ -73,12 +74,7 @@ public class AssistantModelClient {
                     .uri(endpoint)
                     .headers(headers -> headers.setBearerAuth(apiKey))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of(
-                            "model", model,
-                            "messages", List.of(
-                                    Map.of("role", "system", "content", SYSTEM_PROMPT),
-                                    Map.of("role", "user", "content", question)),
-                            "max_completion_tokens", MAX_COMPLETION_TOKENS))
+                    .body(buildRequestBody(question))
                     .retrieve()
                     // 3xx 也视为不可用，不尝试解析重定向响应。
                     .onStatus(status -> !status.is2xxSuccessful(), (request, result) -> {
@@ -90,6 +86,20 @@ public class AssistantModelClient {
             // 模型异常可能含供应商响应或用户问句，直接降级并避免记录原始内容。
             return Optional.empty();
         }
+    }
+
+    /** DeepSeek 使用自己的输出预算字段和 JSON 模式，确保短问句可直接返回结构化条件。 */
+    private Map<String, Object> buildRequestBody(String question) {
+        List<Map<String, String>> messages = List.of(
+                Map.of("role", "system", "content", SYSTEM_PROMPT),
+                Map.of("role", "user", "content", question));
+
+        if ("api.deepseek.com".equalsIgnoreCase(endpoint.getHost())) {
+            // 意图提取只需短 JSON，关闭默认思考模式，把输出预算留给三个检索字段。
+            return Map.of("model", model, "messages", messages, "max_tokens", MAX_COMPLETION_TOKENS,
+                    "thinking", Map.of("type", "disabled"), "response_format", Map.of("type", "json_object"));
+        }
+        return Map.of("model", model, "messages", messages, "max_completion_tokens", MAX_COMPLETION_TOKENS);
     }
 
     /** 按 JSON 节点类型显式取值，阻止自动把数字转换成文本或把字符串转换成类型码。 */
