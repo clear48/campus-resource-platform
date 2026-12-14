@@ -53,6 +53,11 @@ campus-resource-platform/data/
 # 面试简历及其文本、截图等派生资料仅保存在本机，不提交或上传 GitHub。
 /.local/interview/
 
+# 现场演示的本机登录信息与启动脚本。公开演示流程见同目录 README.md。
+/课程汇报/现场演示/现场演示说明.md
+/课程汇报/现场演示/启动学生演示.cmd
+/课程汇报/现场演示/复制审核员口令.cmd
+
 # DEPLOY-04/05 生成的本地冻结发布目录不属于源码，使用项目专属前缀避免泛化忽略真实资产。
 /campusshare-release-*/
 
